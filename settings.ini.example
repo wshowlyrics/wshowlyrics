@@ -78,9 +78,13 @@ enable_multiline_lrcx = true
 search_dirs =
 
 # Directories to ignore for lyrics search (colon-separated paths)
-# When a music file is located in one of these directories, lyrics search
-# is skipped entirely (no local search, no online provider, no cache lookup)
+# When a music file is located in one of these directories or any directory
+# below it, lyrics search is skipped entirely (no local search, no online
+# provider, no cache lookup)
 # Useful for ignoring directories with sound effects, podcasts, etc.
+# Symlinks are followed on both sides: a directory listed by its link path also
+# covers files opened by the target path (and the reverse), and a music file that
+# is itself a link is ignored if either the link or its target is in one of them
 #
 # Special tokens:
 #   {music_dir} = directory of currently playing music file

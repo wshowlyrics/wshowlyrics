@@ -254,7 +254,9 @@ static void free_extension_priority(char **exts) {
     free(exts);
 }
 
-static char* get_directory_from_url(const char *url) {
+// Decoded local path of a file:// URL (or a bare path); NULL for other URLs
+// Caller must free the returned string
+static char* get_path_from_url(const char *url) {
     if (!url) return NULL;
 
     // Skip non-file URLs (http://, https://, spotify:, etc.)
@@ -270,7 +272,11 @@ static char* get_directory_from_url(const char *url) {
     }
 
     // URL decode the path to handle Unicode and special characters
-    char *decoded_path = url_decode_string(path);
+    return url_decode_string(path);
+}
+
+static char* get_directory_from_url(const char *url) {
+    char *decoded_path = get_path_from_url(url);
     if (!decoded_path) return NULL;
 
     // Get directory part
@@ -288,21 +294,7 @@ static char* get_directory_from_url(const char *url) {
 
 // Extract filename from URL (without extension)
 static char* get_filename_from_url(const char *url) {
-    if (!url) return NULL;
-
-    // Skip non-file URLs (http://, https://, spotify:, etc.)
-    // These should not be used for local file searching
-    if (strstr(url, "://") != NULL && strncmp(url, "file://", 7) != 0) {
-        return NULL;
-    }
-
-    const char *path = url;
-    if (strncmp(url, "file://", 7) == 0) {
-        path = url + 7;
-    }
-
-    // URL decode
-    char *decoded = url_decode_string(path);
+    char *decoded = get_path_from_url(url);
     if (!decoded) return NULL;
 
     // Get filename part
@@ -356,49 +348,71 @@ static char* expand_path_token(const char *token, const char *music_file_dir) {
     return strdup(token);
 }
 
-// Check if the music file's directory matches any entry in ignore_dirs
+// True if path is dir itself or lies below it ("/a/b" is within "/a", not "/ab")
+static bool path_is_within(const char *path, const char *dir) {
+    size_t len = strlen(dir);
+    while (len > 0 && dir[len - 1] == '/') {
+        len--;  // "/a/" names the same directory as "/a"; "/" becomes ""
+    }
+    return strncmp(path, dir, len) == 0 && (path[len] == '\0' || path[len] == '/');
+}
+
+// Check if the music file lies in (or below) any entry in ignore_dirs (#72)
 // Returns true if the track should be skipped (not searched for lyrics)
-static bool is_track_ignored(const char *music_file_dir) {
-    if (!music_file_dir || !str_is_set(t_options->ignore_dirs)) {
+//
+// Both sides are compared as written and with symlinks resolved, in every
+// combination, so a directory link on either side matches, and a file that is
+// itself a link is ignored when either the link or its target is in an ignored
+// directory. A path realpath() cannot resolve (missing, mount not answering) is
+// still compared as written.
+static bool is_track_ignored(const char *music_file_path, const char *music_file_dir) {
+    if (!music_file_path || !music_file_dir || !str_is_set(t_options->ignore_dirs)) {
         return false;
+    }
+
+    char resolved_dir[PATH_MAX];
+    char resolved_file[PATH_MAX];
+    const char *candidates[3] = { music_file_dir, NULL, NULL };
+    if (realpath(music_file_dir, resolved_dir)) {
+        candidates[1] = resolved_dir;
+    }
+    if (realpath(music_file_path, resolved_file)) {
+        char *slash = strrchr(resolved_file, '/');
+        if (slash) {
+            *slash = '\0';
+            candidates[2] = resolved_file;
+        }
     }
 
     char *ignore_copy = strdup(t_options->ignore_dirs);
     if (!ignore_copy) return false;
 
+    bool match = false;
     char *saveptr;
-    char *token = strtok_r(ignore_copy, ":", &saveptr);
-
-    while (token) {
-        const char *trimmed = trim_whitespace(token);
-        char *expanded = expand_path_token(trimmed, music_file_dir);
-        if (!expanded) {
-            token = strtok_r(NULL, ":", &saveptr);
+    for (char *token = strtok_r(ignore_copy, ":", &saveptr); token && !match;
+         token = strtok_r(NULL, ":", &saveptr)) {
+        char *expanded = expand_path_token(trim_whitespace(token), music_file_dir);
+        if (!expanded || expanded[0] == '\0') {
+            free(expanded);
             continue;
         }
 
-        // Compare using realpath to handle symlinks/relative paths
-        char resolved_dir[PATH_MAX];
         char resolved_ignore[PATH_MAX];
-        bool match = false;
-
-        if (realpath(music_file_dir, resolved_dir) && realpath(expanded, resolved_ignore)) {
-            match = (strcmp(resolved_dir, resolved_ignore) == 0);
-        } else {
-            // realpath failed, fall back to direct string comparison
-            match = (strcmp(music_file_dir, expanded) == 0);
+        const char *entries[2] = { expanded, NULL };
+        if (realpath(expanded, resolved_ignore)) {
+            entries[1] = resolved_ignore;
         }
 
+        for (int c = 0; c < 3 && !match; c++) {
+            for (int e = 0; e < 2 && !match; e++) {
+                match = candidates[c] && entries[e] && path_is_within(candidates[c], entries[e]);
+            }
+        }
         free(expanded);
-        if (match) {
-            free(ignore_copy);
-            return true;
-        }
-        token = strtok_r(NULL, ":", &saveptr);
     }
 
     free(ignore_copy);
-    return false;
+    return match;
 }
 
 // Parse user-defined search directories from the search options
@@ -867,15 +881,17 @@ static bool find_for_track(struct track_metadata *track, struct lyrics_data *dat
 
     // Check if music file's directory is in ignore_dirs (skip lyrics search entirely)
     if (track->url) {
+        char *music_path = get_path_from_url(track->url);
         char *music_dir = get_directory_from_url(track->url);
-        if (music_dir) {
-            if (is_track_ignored(music_dir)) {
-                log_info("Skipping lyrics search: music directory is in ignore_dirs (%s)",
-                         sanitize_path(music_dir));
-                free(music_dir);
-                return false;
-            }
-            free(music_dir);
+        bool ignored = is_track_ignored(music_path, music_dir);
+        if (ignored) {
+            log_info("Skipping lyrics search: music directory is in ignore_dirs (%s)",
+                     sanitize_path(music_dir));
+        }
+        free(music_path);
+        free(music_dir);
+        if (ignored) {
+            return false;
         }
     }
 
