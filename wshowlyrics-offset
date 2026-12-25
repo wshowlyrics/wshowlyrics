@@ -1,7 +1,7 @@
 #!/bin/bash
 # wshowlyrics-offset: Helper script for timing offset control via D-Bus
-# Usage: wshowlyrics-offset +100   (100ms slower)
-#        wshowlyrics-offset -100   (100ms faster)
+# Usage: wshowlyrics-offset +100   (lyrics 100ms earlier)
+#        wshowlyrics-offset -100   (lyrics 100ms later)
 #        wshowlyrics-offset 0      (set to absolute 0)
 #        wshowlyrics-offset reset  (reset to global offset)
 #        wshowlyrics-offset toggle (toggle overlay)
@@ -13,8 +13,8 @@ DBUS_INTERFACE="org.wshowlyrics.Control"
 if [ -z "$1" ]; then
     echo "Usage: $0 <offset_in_milliseconds|reset|toggle|show|hide>"
     echo "  Timing offset examples:"
-    echo "    $0 +100    # 100ms slower (delay lyrics)"
-    echo "    $0 -100    # 100ms faster (advance lyrics)"
+    echo "    $0 +100    # lyrics 100ms earlier (advance)"
+    echo "    $0 -100    # lyrics 100ms later (delay)"
     echo "    $0 0       # set to absolute 0"
     echo "    $0 reset   # reset to global offset (from settings.ini)"
     echo ""

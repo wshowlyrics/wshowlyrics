@@ -362,14 +362,14 @@ When lyrics are slightly out of sync with your music (due to audio latency, diff
 
 ```bash
 # Session offset (temporary adjustments, resets to global offset when track changes)
-# Make lyrics appear 100ms later (slower)
+# Make lyrics appear 100ms earlier
 wshowlyrics-offset +100
 
-# Make lyrics appear 100ms earlier (faster)
+# Make lyrics appear 100ms later
 wshowlyrics-offset -100
 
 # Set absolute offset
-wshowlyrics-offset 200    # Set to exactly 200ms delay
+wshowlyrics-offset 200    # Lyrics exactly 200ms earlier
 
 # Set to absolute 0
 wshowlyrics-offset 0
@@ -399,8 +399,8 @@ chmod +x wshowlyrics-offset
 sudo cp wshowlyrics-offset /usr/local/bin/
 
 # Usage examples
-wshowlyrics-offset +100   # Increase by 100ms
-wshowlyrics-offset -100   # Decrease by 100ms
+wshowlyrics-offset +100   # Increase by 100ms (lyrics earlier)
+wshowlyrics-offset -100   # Decrease by 100ms (lyrics later)
 wshowlyrics-offset 200    # Set to 200ms
 wshowlyrics-offset 0      # Reset to 0ms
 wshowlyrics-offset toggle # Toggle overlay visibility

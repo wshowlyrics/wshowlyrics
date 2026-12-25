@@ -358,14 +358,14 @@ D-Bus 제어 인터페이스를 사용하여 wshowlyrics를 재시작하지 않�
 
 ```bash
 # 세션 오프셋 (임시 조정, 곡 변경 시 전역 오프셋으로 리셋됨)
-# 가사를 100ms 느리게 표시 (늦게)
+# 가사를 100ms 앞당겨 표시
 wshowlyrics-offset +100
 
-# 가사를 100ms 빠르게 표시 (빨리)
+# 가사를 100ms 늦춰 표시
 wshowlyrics-offset -100
 
 # 절대값으로 오프셋 설정
-wshowlyrics-offset 200    # 정확히 200ms 지연으로 설정
+wshowlyrics-offset 200    # 정확히 200ms 앞당기도록 설정
 
 # 절대값 0으로 설정
 wshowlyrics-offset 0
@@ -395,8 +395,8 @@ chmod +x wshowlyrics-offset
 sudo cp wshowlyrics-offset /usr/local/bin/
 
 # 사용 예시
-wshowlyrics-offset +100   # 100ms 증가
-wshowlyrics-offset -100   # 100ms 감소
+wshowlyrics-offset +100   # 100ms 증가 (가사를 앞당김)
+wshowlyrics-offset -100   # 100ms 감소 (가사를 늦춤)
 wshowlyrics-offset 200    # 200ms로 설정
 wshowlyrics-offset 0      # 0ms로 리셋
 wshowlyrics-offset toggle # 오버레이 표시/숨김 전환
