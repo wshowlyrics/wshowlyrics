@@ -383,6 +383,21 @@ static void handle_playback_status(GVariant *changed_properties) {
     if (!status_variant) return;
 
     const char *status = g_variant_get_string(status_variant, NULL);
+
+    // If playback started, force metadata check to catch track changes
+    // Some players (YouTube Music Desktop) don't emit Metadata PropertiesChanged
+    // when track changes, only PlaybackStatus changes (Paused -> Playing)
+    // Done for a repeated "Playing" too: it may be all such a player sends
+    if (strcmp(status, "Playing") == 0) {
+        mpris_state.metadata_changed = true;
+    }
+
+    // Some players send the same status several times in a row (#52)
+    if (mpris_state.playback_status && strcmp(mpris_state.playback_status, status) == 0) {
+        g_variant_unref(status_variant);
+        return;
+    }
+
     free(mpris_state.playback_status);
     mpris_state.playback_status = strdup(status);
     log_info("PlaybackStatus changed: %s", status);
@@ -393,14 +408,6 @@ static void handle_playback_status(GVariant *changed_properties) {
 
     bool is_paused_or_stopped = (strcmp(status_copy, "Paused") == 0 ||
                                  strcmp(status_copy, "Stopped") == 0);
-    bool is_playing = (strcmp(status_copy, "Playing") == 0);
-
-    // If playback started, force metadata check to catch track changes
-    // Some players (YouTube Music Desktop) don't emit Metadata PropertiesChanged
-    // when track changes, only PlaybackStatus changes (Paused -> Playing)
-    if (is_playing) {
-        mpris_state.metadata_changed = true;
-    }
 
     // If current player paused/stopped, check for other playing players
     if (is_paused_or_stopped) {
