@@ -53,6 +53,7 @@ static struct {
 
 // Forward declarations
 static char* find_best_player(void);
+static bool is_player_playing(const char *player_name);
 static void setup_player_subscription(char *player);
 static void populate_initial_name_mapping(void);
 
@@ -407,8 +408,13 @@ static void handle_playback_status(GVariant *changed_properties) {
                         strdup(mpris_state.current_player) : NULL;
         g_mutex_unlock(&mpris_state.mutex);
 
+        // find_best_player() falls back to a paused player when none is playing.
+        // Switching to that one would only swap in another paused track, and the
+        // Spotify position fix (pause, then play) would come back from it as a
+        // track change with a second notification (#73).
         char *new_player = find_best_player();
-        if (new_player && current && strcmp(new_player, current) != 0) {
+        if (new_player && current && strcmp(new_player, current) != 0 &&
+            is_player_playing(new_player)) {
             log_info("Current player paused/stopped, switching to playing player: %s",
                      new_player);
             setup_player_subscription(new_player);
@@ -648,9 +654,6 @@ static void on_any_player_properties_changed(
     g_variant_unref(invalidated_properties);
     free(well_known_name);
 }
-
-// Forward declarations
-static bool is_player_playing(const char *player_name);
 
 // Helper: Trim leading and trailing whitespace from string in-place
 // Returns: pointer to first non-space character (trailing spaces are removed)
