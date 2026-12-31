@@ -53,7 +53,7 @@ Jobs land on one of three runners, and the split is not cosmetic.
 |---|---|---|
 | Synology instance runner | docker | everything untagged |
 | `nix-build` (HM-iMac, NixOS) | **shell** | `publish:nur-unstable`, `publish:nur-stable` |
-| `docker-modern` (HM-iMac, rootless docker) | docker | `package:deb`, `package:rpm`, `package:appimage`, `publish:ppa:jammy`, `publish:ppa:noble` |
+| `docker-modern` (HM-iMac, rootless docker) | docker | `package:deb`, `package:rpm`, `package:appimage`, `publish:ppa:jammy`, `publish:ppa:noble`, `publish:ppa:resolute` |
 
 Both HM-iMac runners are project runners with `run_untagged: false`, so only jobs
 carrying their tag go there. The `docker-modern` runner is a user service without
@@ -94,8 +94,8 @@ the CI files:
   the `.spec`, and COPR fetches `Source0` from the GitHub mirror itself.
 - **Heavy apt installs nearly exhaust the Synology runner's 1h limit** (its
   `maximum_timeout` is 3600, so a job-level `timeout:` cannot raise it): deb,
-  AppImage and both PPA jobs took 3454–3520 s there (#13), which is why they run
-  on `docker-modern`.
+  AppImage and the jammy and noble PPA jobs took 3454–3520 s there (#13), which
+  is why they run on `docker-modern`.
 
 Jobs that run `git` against the checkout also need
 `git config --global --add safe.directory "$CI_PROJECT_DIR"` — the build directory

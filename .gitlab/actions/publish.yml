@@ -569,7 +569,7 @@ publish:ppa:tarball:
       - "ppa-tarball/"
     expire_in: 1 day
 
-# ─── PPA (tag, jammy + noble) ────────────────────────────────────────
+# ─── PPA (tag, jammy + noble + resolute) ─────────────────────────────
 
 .ppa-script:
   script: &ppa-script
@@ -777,9 +777,12 @@ publish:ppa:tarball:
       echo "PPA upload for ${UBUNTU_RELEASE} completed!"
       echo "Build status: https://launchpad.net/~unstable-code/+archive/ubuntu/wshowlyrics/+packages"
 
+# One job per Ubuntu LTS. The image is pinned on purpose: it is the release the
+# package is built for. Add a job when a new LTS comes out, and drop one when
+# its standard support ends.
 publish:ppa:jammy:
   stage: publish
-  image: ubuntu:22.04
+  image: ubuntu:22.04  # jammy, supported until 2027-06
   extends: .tag-only-rules
   # HM-iMac docker runner: the debuild toolchain install nearly hits the
   # Synology runner's 1h limit (#13). Pending (not failing) while it is offline.
@@ -797,7 +800,7 @@ publish:ppa:jammy:
 
 publish:ppa:noble:
   stage: publish
-  image: ubuntu:24.04
+  image: ubuntu:24.04  # noble, supported until 2029-05
   extends: .tag-only-rules
   # HM-iMac docker runner — see publish:ppa:jammy (#13)
   tags:
@@ -809,5 +812,22 @@ publish:ppa:noble:
       artifacts: true
   variables:
     UBUNTU_RELEASE: noble
+    DEBIAN_FRONTEND: noninteractive
+  script: *ppa-script
+
+publish:ppa:resolute:
+  stage: publish
+  image: ubuntu:26.04  # resolute, supported until 2031-05
+  extends: .tag-only-rules
+  # HM-iMac docker runner — see publish:ppa:jammy (#13)
+  tags:
+    - docker-modern
+  needs:
+    - job: build:makepkg
+    - job: build:fuzz
+    - job: publish:ppa:tarball
+      artifacts: true
+  variables:
+    UBUNTU_RELEASE: resolute
     DEBIAN_FRONTEND: noninteractive
   script: *ppa-script
