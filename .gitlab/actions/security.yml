@@ -14,7 +14,12 @@ security:gitleaks:
   variables:
     GIT_DEPTH: 0
   script:
-    - gitleaks detect --source="." --verbose --no-git
+    # gitleaks exits 0 with "0 commits scanned" when git cannot read the
+    # checkout, so check that first; a shallow clone would hide old commits.
+    - test "$(git rev-parse --is-shallow-repository)" = false
+    # `git` scans every commit, not only the current files: a secret deleted
+    # later is still in the history, which the GitHub mirror makes public (#34).
+    - gitleaks git --verbose --redact .
 
 security:semgrep:
   stage: security
