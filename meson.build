@@ -1,7 +1,7 @@
 project(
 	'lyrics',
 	'c',
-	version: '0.12.0',
+	version: '0.12.1',
 	license: 'GPL-3.0-or-later',
 	meson_version: '>=0.51.0',
 	default_options: [
